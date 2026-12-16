@@ -549,13 +549,13 @@ public final class AudioTrackAudioOutputTest {
 
     assertThat(
             audioTrackAudioOutput.write(
-                createDtsHdBuffer(/* coreBlockCount= */ 16),
+                createDtsHdBuffer(/* coreBlockCount= */ 16, /* coreSize= */ 128),
                 /* encodedAccessUnitCount= */ 1,
                 /* presentationTimeUs= */ 0))
         .isTrue();
     assertThat(
             audioTrackAudioOutput.write(
-                createDtsHdBuffer(/* coreBlockCount= */ 32),
+                createDtsHdBuffer(/* coreBlockCount= */ 32, /* coreSize= */ 127),
                 /* encodedAccessUnitCount= */ 1,
                 /* presentationTimeUs= */ 10_666))
         .isTrue();
@@ -563,12 +563,15 @@ public final class AudioTrackAudioOutputTest {
     assertThat(audioTrackAudioOutput.getPositionUs()).isEqualTo(isOffload ? 10_666 : 32_000);
   }
 
-  private static ByteBuffer createDtsHdBuffer(int coreBlockCount) {
+  private static ByteBuffer createDtsHdBuffer(int coreBlockCount, int coreSize) {
     ByteBuffer buffer = ByteBuffer.allocateDirect(160);
-    buffer.putInt(0x7FFE8001).putInt(0xFC0007F0 | ((coreBlockCount - 1) << 18)).put((byte) 0x34);
+    buffer
+        .putInt(0x7FFE8001)
+        .putInt(0xFC000000 | ((coreBlockCount - 1) << 18) | ((coreSize - 1) << 4))
+        .put((byte) 0x34);
     buffer.position(128);
     buffer.putInt(0x64582025).put((byte) 0).putInt((11 << 21) | (31 << 5));
-    buffer.putInt(140, 0x41A29547);
+    buffer.putInt(140, 0x1D95F262);
     buffer.rewind();
     return buffer.order(ByteOrder.nativeOrder());
   }

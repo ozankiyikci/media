@@ -173,8 +173,6 @@ public final class DtsUtil {
 
   private static final int SYNC_VALUE_EXTSS_LE = 0x25205864;
 
-  private static final int SYNC_VALUE_XLL = 0x41A29547;
-
   /**
    * DTS UHD FTOC Sync words (in different Endianness). See ETSI TS 103 491 (V1.2.1) Section
    * 6.4.4.1.
@@ -388,8 +386,7 @@ public final class DtsUtil {
    * Returns the sample count at {@code sampleRate} for a DTS-HD access unit starting with a 16-bit
    * big-endian core followed by a single complete extension substream.
    *
-   * <p>Even a complete lossless extension retains the legacy count if the XLL sync word is not at
-   * the start of the first asset.
+   * <p>The core duration applies regardless of the presence or position of an XLL sync word.
    */
   public static int parseDtsHdAudioSampleCount(ByteBuffer buffer, int sampleRate) {
     if (buffer.remaining() < 8) {
@@ -412,6 +409,15 @@ public final class DtsUtil {
       return sampleCount;
     }
     int extensionStart = position + coreSize;
+    if (buffer.get(extensionStart) == 0) {
+      int paddedCoreSize = (coreSize + 3) & ~3;
+      for (int i = coreSize + 1; i < paddedCoreSize; i++) {
+        if (buffer.get(position + i) != 0) {
+          return sampleCount;
+        }
+      }
+      extensionStart = position + paddedCoreSize;
+    }
     if (Util.getBigEndianInt(buffer, extensionStart) != SYNC_VALUE_EXTSS_BE) {
       return sampleCount;
     }
@@ -430,8 +436,7 @@ public final class DtsUtil {
     }
     if (frameSize != buffer.limit() - extensionStart
         || headerSize < 10
-        || headerSize > frameSize - 4
-        || Util.getBigEndianInt(buffer, extensionStart + headerSize) != SYNC_VALUE_XLL) {
+        || headerSize > frameSize - 4) {
       return sampleCount;
     }
     return sampleCount * (sampleRate / coreSampleRate);
